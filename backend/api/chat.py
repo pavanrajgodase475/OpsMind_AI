@@ -1,4 +1,4 @@
-﻿import logging
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from backend.core.config import get_settings
 from backend.database.connection import get_db
 from backend.schemas.chat import ChatRequest, ChatResponse
+from backend.services.llm_service import get_llm_configuration
 from backend.services.rag_service import answer_question
 
 logger = logging.getLogger(__name__)
@@ -20,16 +21,7 @@ async def chat_with_opsmind(
 ):
     try:
         settings = get_settings()
-        provider = settings.llm_provider.strip().lower()
-
-        if provider == "groq":
-            model_name = settings.groq_model
-        elif provider == "gemini":
-            model_name = settings.gemini_model
-        else:
-            raise RuntimeError(
-                f"Unsupported LLM provider: {provider}"
-            )
+        _, model_name = get_llm_configuration(settings)
 
         result = await answer_question(
             query=request.message,

@@ -1,4 +1,5 @@
 ﻿from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -7,18 +8,32 @@ class Settings(BaseSettings):
     # Application
     app_name: str = "OpsMind AI"
     app_env: str = "development"
-    debug: bool = True
+    debug: bool = False
 
-    # Selected LLM provider
-    llm_provider: str = "groq"
+    # LLM configuration
+    llm_provider: Literal["groq", "gemini"] = "groq"
 
     # Groq
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-20b"
 
-    # Gemini fallback
+    # Gemini
     google_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
+
+    # Embeddings
+    embedding_provider: Literal["fastembed"] = "fastembed"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+
+    # Database
+    database_url: str = ""
+
+    # Vector database
+    vector_store: Literal["pgvector"] = "pgvector"
+
+    # API
+    backend_host: str = "127.0.0.1"
+    backend_port: int = 8000
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -29,5 +44,5 @@ class Settings(BaseSettings):
 
 
 @lru_cache(maxsize=1)
-def get_settings():
+def get_settings() -> Settings:
     return Settings()

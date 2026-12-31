@@ -1,24 +1,22 @@
-﻿import os
-
-from dotenv import load_dotenv
-from sqlalchemy import create_engine
+﻿from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-load_dotenv()
+from backend.core.config import get_settings
 
-DATABASE_URL = os.getenv("DATABASE_URL")
 
-if not DATABASE_URL:
+settings = get_settings()
+
+if not settings.database_url.strip():
     raise RuntimeError(
         "DATABASE_URL is missing. Check your .env file."
     )
 
 engine = create_engine(
-    DATABASE_URL,
+    settings.database_url,
     pool_pre_ping=True,
     pool_size=5,
     max_overflow=10,
-    echo=False,
+    echo=settings.debug and settings.app_env == "development",
 )
 
 SessionLocal = sessionmaker(
@@ -35,6 +33,5 @@ def get_db():
 
     try:
         yield db
-
     finally:
         db.close()

@@ -2,16 +2,22 @@
 
 from fastembed import TextEmbedding
 
-
-MODEL_NAME = "BAAI/bge-small-en-v1.5"
+from backend.core.config import get_settings
 
 
 @lru_cache(maxsize=1)
 def get_embedding_model():
-    """Load and cache the embedding model."""
+    """Load and cache the configured embedding model."""
+
+    settings = get_settings()
+
+    if settings.embedding_provider != "fastembed":
+        raise RuntimeError(
+            f"Unsupported embedding provider: {settings.embedding_provider}"
+        )
 
     return TextEmbedding(
-        model_name=MODEL_NAME
+        model_name=settings.embedding_model
     )
 
 
@@ -22,7 +28,6 @@ def generate_embeddings(texts: list[str]) -> list[list[float]]:
         return []
 
     model = get_embedding_model()
-
     embeddings = model.embed(texts)
 
     return [
