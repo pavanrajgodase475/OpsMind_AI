@@ -1,0 +1,34 @@
+
+# Backend
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-multipart
+
+# AI Frameworks
+langchain
+langchain-core
+langchain-community
+langgraph
+langchain-google-genai
+langchain-groq
+
+# RAG and Vector Database
+pgvector
+psycopg[binary]
+sqlalchemy
+pymupdf
+python-docx
+
+# MCP
+mcp
+
+# Utilities
+python-dotenv
+httpx
+tenacity
+
+# Testing
+pytest
+pytest-asyncio

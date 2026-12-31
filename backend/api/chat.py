@@ -1,0 +1,65 @@
+﻿import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from backend.core.config import get_settings
+from backend.database.connection import get_db
+from backend.schemas.chat import ChatRequest, ChatResponse
+from backend.services.rag_service import answer_question
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/api/v1", tags=["Chat"])
+
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat_with_opsmind(
+    request: ChatRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        settings = get_settings()
+        provider = settings.llm_provider.strip().lower()
+
+        if provider == "groq":
+            model_name = settings.groq_model
+        elif provider == "gemini":
+            model_name = settings.gemini_model
+        else:
+            raise RuntimeError(
+                f"Unsupported LLM provider: {provider}"
+            )
+
+        result = await answer_question(
+            query=request.message,
+            db=db,
+            top_k=5,
+        )
+
+        return ChatResponse(
+            answer=result["answer"],
+            model=model_name,
+            status=result["status"],
+            sources=result["sources"],
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+
+    except RuntimeError:
+        logger.exception("AI service configuration error.")
+        raise HTTPException(
+            status_code=503,
+            detail="AI service configuration or availability error.",
+        )
+
+    except Exception:
+        logger.exception("RAG chat request failed.")
+        raise HTTPException(
+            status_code=502,
+            detail="AI request failed. Check server logs.",
+        )
