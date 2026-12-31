@@ -2,11 +2,14 @@ from datetime import datetime, timezone
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.api.chat import router as chat_router
 from backend.api.documents import router as documents_router
 from backend.core.config import get_settings
-
+from backend.database.connection import engine
 
 settings = get_settings()
 
@@ -73,6 +76,31 @@ async def health_check():
         "application": settings.app_name,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+
+@app.get("/ready", tags=["Health"])
+def readiness_check():
+    """Verify that the application and database are ready."""
+
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return {
+            "status": "ready",
+            "application": settings.app_name,
+            "database": "connected",
+        }
+
+    except SQLAlchemyError:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "not_ready",
+                "application": settings.app_name,
+                "database": "unavailable",
+            },
+        )
+
 
 
 @app.get("/api/v1/status", tags=["System"])
