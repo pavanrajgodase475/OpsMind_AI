@@ -1,64 +1,84 @@
-
 from datetime import datetime, timezone
-from backend.api.chat import router as chat_router
-from backend.api.documents import router as documents_router
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# Application configuration
-APP_NAME = "OpsMind AI"
+from backend.api.chat import router as chat_router
+from backend.api.documents import router as documents_router
+from backend.core.config import get_settings
+
+
+settings = get_settings()
+
 APP_VERSION = "0.1.0"
+
 APP_DESCRIPTION = (
     "Enterprise AI Knowledge & Operations Copilot "
     "powered by Agentic AI and RAG."
 )
 
-# Initialize FastAPI
+# Enable interactive API documentation only in development.
+is_development = settings.app_env.lower() == "development"
+
 app = FastAPI(
-    title=APP_NAME,
+    title=settings.app_name,
     description=APP_DESCRIPTION,
     version=APP_VERSION,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    debug=settings.debug,
+    docs_url="/docs" if is_development else None,
+    redoc_url="/redoc" if is_development else None,
+    openapi_url="/openapi.json" if is_development else None,
 )
 
-# Frontend development access
+# Load explicitly configured frontend origins.
+cors_origins = [
+    origin.strip()
+    for origin in settings.cors_origins.split(",")
+    if origin.strip()
+]
+
+# Frontend access configuration.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Accept",
+    ],
 )
+# Register API routers.
 app.include_router(chat_router)
 app.include_router(documents_router)
 
-# Root endpoint
+
 @app.get("/", tags=["General"])
 async def root():
     return {
-        "application": APP_NAME,
+        "application": settings.app_name,
         "version": APP_VERSION,
         "message": "Welcome to OpsMind AI!",
-        "documentation": "/docs",
+        "documentation": "/docs" if is_development else None,
     }
 
 
-# Health check endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():
+    """Basic application liveness check."""
+
     return {
         "status": "healthy",
-        "application": APP_NAME,
+        "application": settings.app_name,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 
-# Application status endpoint
 @app.get("/api/v1/status", tags=["System"])
 async def application_status():
     return {
-        "application": APP_NAME,
+        "application": settings.app_name,
         "version": APP_VERSION,
         "status": "running",
         "modules": {
