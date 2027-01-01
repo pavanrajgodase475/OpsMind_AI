@@ -1,10 +1,17 @@
-
-# Backend
+﻿# Backend
 fastapi
 uvicorn[standard]
 pydantic
 pydantic-settings
 python-multipart
+email-validator
+
+# Authentication and Security
+PyJWT
+pwdlib[argon2]
+
+# Database Migrations
+alembic
 
 # AI Frameworks
 langchain

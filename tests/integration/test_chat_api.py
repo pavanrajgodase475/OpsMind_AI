@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.database.connection import get_db
+from backend.core.security import get_current_user
 from backend.api import chat as chat_api
 
 
@@ -15,12 +16,24 @@ def client():
     def override_get_db():
         yield object()
 
+    test_user = SimpleNamespace(
+        id=1,
+        email="user@test.com",
+        full_name="Test User",
+        role="user",
+        is_active=True,
+    )
+
+    previous_overrides = app.dependency_overrides.copy()
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = lambda: test_user
 
     with TestClient(app) as test_client:
         yield test_client
 
     app.dependency_overrides.clear()
+    app.dependency_overrides.update(previous_overrides)
 
 
 def mock_groq_settings(monkeypatch):

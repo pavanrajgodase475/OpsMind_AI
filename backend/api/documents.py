@@ -5,14 +5,16 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from backend.core.security import get_current_user, require_admin
 from backend.database.connection import get_db
-from backend.database.models import Document, DocumentChunk
+from backend.database.models import Document, DocumentChunk, User
 from backend.schemas.document import (
     DocumentDeleteResponse,
     DocumentDetailResponse,
     DocumentListResponse,
 )
 from backend.services.ingestion_service import ingest_document
+
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +29,7 @@ READ_CHUNK_SIZE = 1024 * 1024
 @router.get("", response_model=DocumentListResponse)
 def list_documents(
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     documents = (
         db.query(Document)
@@ -47,6 +50,7 @@ def list_documents(
 def get_document(
     document_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     document = (
         db.query(Document)
@@ -77,6 +81,7 @@ def get_document(
 def delete_document(
     document_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
 ):
     document = (
         db.query(Document)
@@ -117,7 +122,7 @@ def delete_document(
         raise HTTPException(
             status_code=500,
             detail="Document deletion failed. Check server logs.",
-        )
+        ) from None
 
     file_deleted = False
 
@@ -125,6 +130,7 @@ def delete_document(
         if stored_path.is_file():
             stored_path.unlink()
             file_deleted = True
+
     except OSError:
         logger.exception(
             "Document database record deleted, but file cleanup failed: %s",
@@ -155,6 +161,7 @@ def delete_document(
 async def upload_document(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     original_name = Path(file.filename or "").name
     extension = Path(original_name).suffix.lower()
@@ -212,10 +219,13 @@ async def upload_document(
             raise HTTPException(
                 status_code=409,
                 detail=str(exc),
-            )
+            ) from exc
 
         logger.warning("Document validation failed: %s", exc)
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
 
     except HTTPException:
         destination.unlink(missing_ok=True)
@@ -228,7 +238,7 @@ async def upload_document(
         raise HTTPException(
             status_code=500,
             detail="Document processing failed. Check server logs.",
-        )
+        ) from None
 
     finally:
         await file.close()

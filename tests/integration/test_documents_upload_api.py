@@ -1,8 +1,12 @@
+﻿from pathlib import Path
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.database.connection import get_db
+from backend.core.security import get_current_user
 from backend.api import documents as documents_api
 
 
@@ -11,8 +15,18 @@ def client():
     def override_get_db():
         yield object()
 
+    test_user = SimpleNamespace(
+        id=1,
+        email="user@test.com",
+        full_name="Test User",
+        role="user",
+        is_active=True,
+    )
+
     previous_overrides = app.dependency_overrides.copy()
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_current_user] = lambda: test_user
 
     with TestClient(app) as test_client:
         yield test_client
@@ -30,12 +44,12 @@ def temporary_upload_dir(tmp_path, monkeypatch):
 
 def test_upload_valid_pdf(client, temporary_upload_dir, monkeypatch):
     def mock_ingestion(file_path, db):
-        assert temporary_upload_dir in __import__("pathlib").Path(file_path).parents
-        assert __import__("pathlib").Path(file_path).is_file()
+        assert temporary_upload_dir in Path(file_path).parents
+        assert Path(file_path).is_file()
 
         return {
             "document_id": 101,
-            "filename": __import__("pathlib").Path(file_path).name,
+            "filename": Path(file_path).name,
             "total_chunks": 5,
             "status": "completed",
         }
@@ -77,7 +91,7 @@ def test_upload_valid_docx(client, temporary_upload_dir, monkeypatch):
         "ingest_document",
         lambda file_path, db: {
             "document_id": 102,
-            "filename": __import__("pathlib").Path(file_path).name,
+            "filename": Path(file_path).name,
             "total_chunks": 3,
             "status": "completed",
         },

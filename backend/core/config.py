@@ -1,3 +1,4 @@
+
 from functools import lru_cache
 from typing import Literal
 
@@ -37,6 +38,11 @@ class Settings(BaseSettings):
 
     # Security and frontend
     cors_origins: str = "http://localhost:5173"
+
+    # Authentication and JWT
+    jwt_secret: str = ""
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    access_token_expire_minutes: int = 30
 
     model_config = SettingsConfigDict(
         env_file=".env",

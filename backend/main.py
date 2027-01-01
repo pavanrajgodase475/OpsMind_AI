@@ -6,10 +6,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.auth import router as auth_router
 from backend.api.chat import router as chat_router
 from backend.api.documents import router as documents_router
 from backend.core.config import get_settings
 from backend.database.connection import engine
+
 
 settings = get_settings()
 
@@ -20,7 +22,6 @@ APP_DESCRIPTION = (
     "powered by Agentic AI and RAG."
 )
 
-# Enable interactive API documentation only in development.
 is_development = settings.app_env.lower() == "development"
 
 app = FastAPI(
@@ -33,14 +34,12 @@ app = FastAPI(
     openapi_url="/openapi.json" if is_development else None,
 )
 
-# Load explicitly configured frontend origins.
 cors_origins = [
     origin.strip()
     for origin in settings.cors_origins.split(",")
     if origin.strip()
 ]
 
-# Frontend access configuration.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -52,7 +51,9 @@ app.add_middleware(
         "Accept",
     ],
 )
+
 # Register API routers.
+app.include_router(auth_router)
 app.include_router(chat_router)
 app.include_router(documents_router)
 
@@ -77,6 +78,7 @@ async def health_check():
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
+
 @app.get("/ready", tags=["Health"])
 def readiness_check():
     """Verify that the application and database are ready."""
@@ -100,7 +102,6 @@ def readiness_check():
                 "database": "unavailable",
             },
         )
-
 
 
 @app.get("/api/v1/status", tags=["System"])
